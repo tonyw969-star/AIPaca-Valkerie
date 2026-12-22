@@ -1,0 +1,49 @@
+stages:
+  - build
+
+# Build on the owner's own CachyOS machine.
+# Register the GitLab Runner with the tag "valkerie-local" and mount
+# /var/run/docker.sock into the runner's build container.
+valkerie_debug_apk:
+  stage: build
+  image: ghcr.io/cirruslabs/android-sdk:36-ndk
+  tags:
+    - valkerie-local
+  interruptible: true
+  timeout: 3h
+  variables:
+    JOBS: "6"
+    DOCKER_HOST: "unix:///var/run/docker.sock"
+    GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
+  cache:
+    key:
+      files:
+        - scripts/engine-ref.txt
+        - scripts/build-engine.sh
+    paths:
+      - app/src/main/jniLibs/arm64-v8a/
+      - .gradle/caches/
+      - .gradle/wrapper/
+    policy: pull-push
+  before_script:
+    - apt-get update
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends docker.io file binutils patchelf
+    - docker version
+  script:
+    - |
+      if [ ! -f app/src/main/jniLibs/arm64-v8a/libllama-server.so ]; then
+        ./scripts/build-engine.sh
+      fi
+    - test -f app/src/main/jniLibs/arm64-v8a/libllama-server.so
+    - |
+      if compgen -G 'app/src/main/jniLibs/arm64-v8a/libQnn*' >/dev/null; then
+        echo "Proprietary Qualcomm libraries detected; refusing to package them."
+        exit 1
+      fi
+    - ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+  artifacts:
+    when: always
+    expire_in: 14 days
+    paths:
+      - app/build/outputs/apk/debug/app-debug.apk
+      - app/build/reports/
