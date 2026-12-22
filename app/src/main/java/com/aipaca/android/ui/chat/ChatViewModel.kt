@@ -454,7 +454,10 @@ class ChatViewModel(
             val history = messageDao.getForChat(chatId)
                 .filter { it.id != assistant.id }
                 .map { ApiMessage(role = it.role, content = it.content) }
-            val systemPrompt = _systemPrompt.value.trim().ifEmpty { null }
+            val memory = com.aipaca.android.engine.memory.LocalMemoryStore(application)
+                .recall(history.lastOrNull { it.role == ROLE_USER }?.content.orEmpty())
+            val systemPrompt = listOfNotNull(_systemPrompt.value.trim().ifEmpty { null },
+                memory.ifEmpty { null }).joinToString("\n\n").ifEmpty { null }
             val budget = contextBudget(
                 engineManager.contextSize ?: FALLBACK_CONTEXT,
                 systemPrompt?.length ?: 0,
