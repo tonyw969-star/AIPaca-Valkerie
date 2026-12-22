@@ -1,0 +1,49 @@
+name: Valkerie memory debug
+on:
+  push:
+    branches: [valkerie/local-memory]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: valkerie-memory-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Restore engine
+        id: engine
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/jniLibs/arm64-v8a
+          key: engine-${{ hashFiles('scripts/engine-ref.txt', 'scripts/build-engine.sh') }}
+      - name: Build engine
+        if: steps.engine.outputs.cache-hit != 'true'
+        env:
+          JOBS: 4
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          ./scripts/build-engine.sh
+      - name: Verify engine
+        run: |
+          test -f app/src/main/jniLibs/arm64-v8a/libllama-server.so
+          if compgen -G 'app/src/main/jniLibs/arm64-v8a/libQnn*' >/dev/null; then
+            echo "Proprietary libraries must not be published"
+            exit 1
+          fi
+      - name: Test and assemble
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: valkerie-memory-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
