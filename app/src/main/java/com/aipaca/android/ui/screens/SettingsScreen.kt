@@ -96,6 +96,9 @@ fun SettingsScreen(
     val modelsPath = remember(context) { File(context.filesDir, MODELS_DIR).absolutePath }
     val npuAvailable = remember(context) { npuSupported(DeviceInfo.current(context)) }
 
+    var memoryOpen by remember { mutableStateOf(false) }
+    if (memoryOpen) LocalMemoryDialog(onDismiss = { memoryOpen = false })
+
     var urlText by remember(settings.profilesRepoUrl) { mutableStateOf(settings.profilesRepoUrl) }
     var urlFocused by remember { mutableStateOf(false) }
     var tokenText by remember(settings.hfToken) { mutableStateOf(settings.hfToken) }
@@ -135,6 +138,11 @@ fun SettingsScreen(
                 style = MaterialTheme.typography.headlineSmall,
             )
             Spacer(Modifier.height(16.dp))
+            SettingsEntry(
+                title = "Local memory",
+                description = "Manage explicitly approved memories",
+                onClick = { memoryOpen = true },
+            )
             SettingsEntry(
                 title = stringResource(R.string.menu_bench),
                 description = stringResource(R.string.settings_bench_entry),
