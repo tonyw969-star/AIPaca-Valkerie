@@ -132,16 +132,19 @@ class AgentSessionRunner(
         val toolOutputChars = toolOutputCharLimit(contextBudget(nCtx, TOOLS_RESERVE_CHARS))
         val tools = builtinTools(sandbox, fetchPageChars = { fetchPageCharLimit(toolOutputChars) })
         val registry = AgentToolRegistry(tools)
-        val systemPrompt = buildAgentSystemPrompt(tools)
         val apiKey = settingsRepository.settings.first().serverApiKey.trim().ifEmpty { null }
         val history = agentHistory(messageDao.getForChat(chatId))
         var contextSummary = history.summary
         val apiMessages = toApiMessages(history.messages)
+        val memory = com.aipaca.android.engine.memory.LocalMemoryStore(context)
+            .recall(apiMessages.lastOrNull { it.role == "user" }?.content.orEmpty())
+        val systemPrompt = listOf(buildAgentSystemPrompt(tools), memory)
+            .filter { it.isNotBlank() }.joinToString("\n\n")
 
         val toolsChars = registry.manifest.sumOf {
             it.parametersJsonSchema.length + it.description.length + it.name.length
         }
-        val budget = contextBudget(nCtx, toolsChars)
+        val budget = contextBudget(nCtx, toolsChars + memory.length)
         var budgetScale = 1.0
         fun messagesBudget(): Int =
             ((budget * budgetScale).toInt() - estimateTokens(contextSummary.orEmpty()))
