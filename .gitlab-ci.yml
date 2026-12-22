@@ -9,6 +9,9 @@ valkerie_debug_apk:
   image: ghcr.io/cirruslabs/android-sdk:36-ndk
   tags:
     - valkerie-local
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "valkerie/local-memory"'
+    - when: never
   interruptible: true
   timeout: 3h
   variables:
