@@ -1,22 +1,26 @@
 stages:
   - build
 
-# Build on the owner's own CachyOS machine.
-# Register the GitLab Runner with the tag "valkerie-local" and mount
-# /var/run/docker.sock into the runner's build container.
+# Hosted GitLab Linux runner; no desktop or self-hosted runner required.
+# Docker-in-Docker is supported on saas-linux-* runners.
 valkerie_debug_apk:
   stage: build
   image: ghcr.io/cirruslabs/android-sdk:36-ndk
   tags:
-    - valkerie-local
+    - saas-linux-medium-amd64
   rules:
     - if: '$CI_COMMIT_BRANCH == "valkerie/local-memory"'
     - when: never
   interruptible: true
   timeout: 3h
+  services:
+    - name: docker:27.5.1-dind
+      alias: docker
+      command: ["--tls=false"]
   variables:
-    JOBS: "6"
-    DOCKER_HOST: "unix:///var/run/docker.sock"
+    JOBS: "4"
+    DOCKER_HOST: "tcp://docker:2375"
+    DOCKER_TLS_CERTDIR: ""
     GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   cache:
     key:
